@@ -2,18 +2,11 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from typing import Optional
-from database import SessionLocal
+from auth import get_current_user, get_db
+from datetime import datetime
 import models, schemas
 
 router = APIRouter(prefix="/events", tags=["events"])
-
-
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
 
 
 @router.get("/", response_model=list[schemas.EventResponse])
@@ -47,7 +40,11 @@ def list_events(
 
 
 @router.post("/", response_model=schemas.EventResponse, status_code=201)
-def create_event(payload: schemas.EventCreate, db: Session = Depends(get_db)):
+def create_event(
+    payload: schemas.EventCreate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),   # require auth
+):
     new_event = models.Event(
         title=payload.title,
         description=payload.description,
@@ -59,29 +56,25 @@ def create_event(payload: schemas.EventCreate, db: Session = Depends(get_db)):
     db.add(new_event)
     db.commit()
     db.refresh(new_event)
+    return schemas.EventResponse(...)
 
-    return schemas.EventResponse(
-        id=new_event.id,
-        title=new_event.title,
-        description=new_event.description,
-        location=new_event.location,
-        start_time=new_event.start_time,
-        category=new_event.category,
-        image_url=new_event.image_url,
-        rsvp_count=0,
-    )
 
 
 @router.post("/{event_id}/rsvp", response_model=schemas.RSVPResponse)
-def rsvp_event(event_id: int, db: Session = Depends(get_db)):
-    # Check if the event exists
+def rsvp_event(
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    if event.start_time < datetime.now(event.start_time.tzinfo):
+        raise HTTPException(status_code=400, detail="Cannot RSVP to past events")
     event = db.query(models.Event).filter(models.Event.id == event_id).first()
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
 
     existing = db.query(models.RSVP).filter(
         models.RSVP.event_id == event_id,
-        models.RSVP.user_id == 1,
+        models.RSVP.user_id == current_user.id,   # REAL user id
     ).first()
 
     if existing:
@@ -89,13 +82,28 @@ def rsvp_event(event_id: int, db: Session = Depends(get_db)):
         db.commit()
         message = "RSVP cancelled"
     else:
-        user = db.query(models.User).filter(models.User.id == 1).first()
-        if not user:
-            db.add(models.User(id=1, email="demo@hype.app", display_name="Demo User"))
-            db.commit()
-        db.add(models.RSVP(user_id=1, event_id=event_id))
+        db.add(models.RSVP(user_id=current_user.id, event_id=event_id))
         db.commit()
         message = "RSVP confirmed"
 
     count = db.query(models.RSVP).filter(models.RSVP.event_id == event_id).count()
     return schemas.RSVPResponse(message=message, rsvp_count=count)
+
+
+@router.get("/{event_id}", response_model=schemas.EventResponse)
+def get_event(event_id: int, db: Session = Depends(get_db)):
+    result = db.query(
+        models.Event,
+        func.count(models.RSVP.id).label("rsvp_count"),
+    ).outerjoin(models.RSVP).filter(
+        models.Event.id == event_id
+    ).group_by(models.Event.id).first()
+
+    if not result:
+        raise HTTPException(status_code=404, detail="Event not found")
+    e, count = result
+    return schemas.EventResponse(
+        id=e.id, title=e.title, description=e.description,
+        location=e.location, start_time=e.start_time,
+        category=e.category, image_url=e.image_url, rsvp_count=count,
+    )

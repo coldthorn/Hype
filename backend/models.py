@@ -8,6 +8,7 @@ class User(Base):
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String, unique=True, nullable=False, index=True)
     display_name = Column(String)
+    password_hash = Column(String, nullable=True)
     interests = Column(String)
     created_at = Column(DateTime, server_default=func.now())
 
