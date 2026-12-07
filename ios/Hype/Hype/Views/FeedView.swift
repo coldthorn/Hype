@@ -5,7 +5,6 @@
 //  Created by Cato Mayberry on 12/6/26.
 //
 
-
 import SwiftUI
 
 struct FeedView: View {
@@ -15,6 +14,7 @@ struct FeedView: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var showCreateSheet = false
+    @State private var searchQuery = ""
 
     var body: some View {
         NavigationStack {
@@ -31,6 +31,10 @@ struct FeedView: View {
                 content
             }
             .navigationTitle("Hype")
+            .searchable(text: $searchQuery, prompt: "Search events")
+            .onChange(of: searchQuery) { _, _ in
+                Task { await reload() }
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showCreateSheet = true } label: {
@@ -61,9 +65,13 @@ struct FeedView: View {
             }
         } else if events.isEmpty {
             ContentUnavailableView(
-                "Nothing happening this week",
+                searchQuery.isEmpty ? "Nothing happening this week" : "No events match \"\(searchQuery)\"",
                 systemImage: "calendar.badge.exclamationmark",
-                description: Text("Pull to refresh, or create an event yourself.")
+                description: Text(
+                    searchQuery.isEmpty
+                    ? "Pull to refresh, or create an event yourself."
+                    : "Try a different search term."
+                )
             )
         } else {
             ScrollView {
@@ -82,7 +90,10 @@ struct FeedView: View {
         isLoading = events.isEmpty
         errorMessage = nil
         do {
-            events = try await APIClient.shared.fetchEvents()
+            try await APIClient.shared.ensureLoggedIn()
+            events = try await APIClient.shared.fetchEvents(
+                search: searchQuery.isEmpty ? nil : searchQuery
+            )
         } catch {
             errorMessage = error.localizedDescription
         }

@@ -1,13 +1,30 @@
 import SwiftUI
 
 struct MyEventsView: View {
-    // Using one sample event to show the list UI. Day 3 connects to API.
-    @State private var myEvents: [Event] = Array(Event.samples.prefix(1))
+    @State private var events: [Event] = []
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+
+    // Demo note: without per-user auth, "my events" = events with any RSVP.
+    // In production, replace with GET /events/mine scoped to authenticated user.
+    private var rsvpEvents: [Event] {
+        events.filter { $0.rsvpCount > 0 }
+    }
 
     var body: some View {
         NavigationStack {
             Group {
-                if myEvents.isEmpty {
+                if isLoading {
+                    ProgressView("Loading your events...")
+                } else if let errorMessage {
+                    ContentUnavailableView {
+                        Label("Couldn't load events", systemImage: "wifi.exclamationmark")
+                    } description: {
+                        Text(errorMessage)
+                    } actions: {
+                        Button("Try Again") { Task { await reload() } }
+                    }
+                } else if rsvpEvents.isEmpty {
                     ContentUnavailableView(
                         "No RSVPs yet",
                         systemImage: "calendar.badge.plus",
@@ -15,22 +32,35 @@ struct MyEventsView: View {
                     )
                 } else {
                     List {
-                        ForEach(myEvents) { event in
+                        ForEach(rsvpEvents) { event in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(event.title).font(.headline)
                                 Text(event.location).font(.subheadline).foregroundColor(.secondary)
                                 Text(event.startTime, style: .date).font(.caption).foregroundColor(.secondary)
                             }
-                        }
-                        .onDelete { indexSet in
-                            myEvents.remove(atOffsets: indexSet)
+                            .padding(.vertical, 2)
                         }
                     }
                 }
             }
             .navigationTitle("My Events")
+            .task { await reload() }
+            .refreshable { await reload() }
         }
+    }
+
+    private func reload() async {
+        isLoading = true
+        do {
+            try await APIClient.shared.ensureLoggedIn()
+            events = try await APIClient.shared.fetchMyEvents()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isLoading = false
     }
 }
 
-#Preview { MyEventsView() }
+#Preview {
+    MyEventsView()
+}

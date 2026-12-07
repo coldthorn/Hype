@@ -5,7 +5,6 @@
 //  Created by Cato Mayberry on 12/6/26.
 //
 
-
 import SwiftUI
 
 struct CreateEventView: View {
@@ -27,12 +26,18 @@ struct CreateEventView: View {
             Form {
                 Section("Event Details") {
                     TextField("Event title", text: $title)
+                    if title.isEmpty {
+                        Text("Required").font(.caption).foregroundColor(.secondary)
+                    }
                     TextField("Description (optional)", text: $description, axis: .vertical)
                         .lineLimit(2...4)
                 }
                 Section("When & Where") {
                     DatePicker("Start time", selection: $startTime, displayedComponents: [.date, .hourAndMinute])
                     TextField("Location", text: $location)
+                    if location.isEmpty {
+                        Text("Required").font(.caption).foregroundColor(.secondary)
+                    }
                 }
                 Section("Category") {
                     Picker("Category", selection: $category) {
@@ -75,6 +80,7 @@ struct CreateEventView: View {
             imageUrl: nil
         )
         do {
+            try await APIClient.shared.ensureLoggedIn()
             _ = try await APIClient.shared.createEvent(payload)
             await onCreated?()
             dismiss()

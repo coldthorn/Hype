@@ -3,3 +3,7 @@
 venv/
 __pychache__/
 *.pyc
+
+# Xcode user state
+*.xcuserstate
+xcuserdata/
