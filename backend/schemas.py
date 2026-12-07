@@ -3,20 +3,28 @@ from datetime import datetime
 
 
 class EventCreate(BaseModel):
-    title: str = Field(min_length=3, max_length=120)
-    description: str | None = None
-    location: str = Field(min_length=2, max_length=200)
+    title: str = Field(..., min_length=3, max_length=100)
+    description: str | None = Field(None, max_length=500)
+    location: str = Field(..., min_length=2, max_length=200)
     start_time: datetime
-    category: str
+    category: str = Field(..., min_length=2, max_length=50)
     image_url: str | None = None
+
+    @field_validator("title", "location", "category")
+    @classmethod
+    def strip_whitespace(cls, v: str) -> str:
+        stripped = v.strip()
+        if not stripped:
+            raise ValueError("must not be empty or whitespace")
+        return stripped
 
     @field_validator("start_time")
     @classmethod
     def must_be_future(cls, v: datetime) -> datetime:
-        if v < datetime.now(v.tzinfo):
+        now = datetime.now(v.tzinfo) if v.tzinfo else datetime.now()
+        if v < now:
             raise ValueError("start_time must be in the future")
         return v
-
 
 class EventResponse(BaseModel):
     id: int

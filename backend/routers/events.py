@@ -25,13 +25,9 @@ def list_events(
 
     return [
         schemas.EventResponse(
-            id=e.id,
-            title=e.title,
-            description=e.description,
-            location=e.location,
-            start_time=e.start_time,
-            category=e.category,
-            image_url=e.image_url,
+            id=e.id, title=e.title, description=e.description,
+            location=e.location, start_time=e.start_time,
+            category=e.category, image_url=e.image_url,
             rsvp_count=count,
         )
         for e, count in results
@@ -57,15 +53,41 @@ def create_event(
     db.refresh(new_event)
 
     return schemas.EventResponse(
-        id=new_event.id,
-        title=new_event.title,
-        description=new_event.description,
-        location=new_event.location,
-        start_time=new_event.start_time,
-        category=new_event.category,
-        image_url=new_event.image_url,
-        rsvp_count=0,
+        id=new_event.id, title=new_event.title,
+        description=new_event.description, location=new_event.location,
+        start_time=new_event.start_time, category=new_event.category,
+        image_url=new_event.image_url, rsvp_count=0,
     )
+
+
+# ⚠️ IMPORTANT: /mine MUST be defined before /{event_id}
+@router.get("/mine", response_model=list[schemas.EventResponse])
+def my_rsvps(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    results = db.query(
+        models.Event,
+        func.count(models.RSVP.id).label("rsvp_count"),
+    ).join(
+        models.RSVP, models.RSVP.event_id == models.Event.id
+    ).filter(
+        models.RSVP.user_id == current_user.id
+    ).group_by(
+        models.Event.id
+    ).order_by(
+        models.Event.start_time
+    ).all()
+
+    return [
+        schemas.EventResponse(
+            id=e.id, title=e.title, description=e.description,
+            location=e.location, start_time=e.start_time,
+            category=e.category, image_url=e.image_url,
+            rsvp_count=count,
+        )
+        for e, count in results
+    ]
 
 
 @router.post("/{event_id}/rsvp", response_model=schemas.RSVPResponse)
@@ -77,10 +99,6 @@ def rsvp_event(
     event = db.query(models.Event).filter(models.Event.id == event_id).first()
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
-
-    # Past-event check disabled for demo. Re-enable in V2:
-    # if event.start_time < datetime.now(event.start_time.tzinfo):
-    #     raise HTTPException(status_code=400, detail="Cannot RSVP to past events")
 
     existing = db.query(models.RSVP).filter(
         models.RSVP.event_id == event_id,
@@ -100,6 +118,7 @@ def rsvp_event(
     return schemas.RSVPResponse(message=message, rsvp_count=count)
 
 
+# ⚠️ IMPORTANT: /{event_id} MUST be the LAST route in this router
 @router.get("/{event_id}", response_model=schemas.EventResponse)
 def get_event(event_id: int, db: Session = Depends(get_db)):
     result = db.query(
