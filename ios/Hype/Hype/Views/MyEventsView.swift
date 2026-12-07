@@ -50,10 +50,10 @@ struct MyEventsView: View {
     }
 
     private func reload() async {
-        isLoading = events.isEmpty
-        errorMessage = nil
+        isLoading = true
         do {
-            events = try await APIClient.shared.fetchEvents()
+            try await APIClient.shared.ensureLoggedIn()
+            events = try await APIClient.shared.fetchMyEvents()
         } catch {
             errorMessage = error.localizedDescription
         }

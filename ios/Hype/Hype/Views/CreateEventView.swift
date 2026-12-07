@@ -5,7 +5,6 @@
 //  Created by Cato Mayberry on 12/6/26.
 //
 
-
 import SwiftUI
 
 struct CreateEventView: View {
@@ -81,6 +80,7 @@ struct CreateEventView: View {
             imageUrl: nil
         )
         do {
+            try await APIClient.shared.ensureLoggedIn()
             _ = try await APIClient.shared.createEvent(payload)
             await onCreated?()
             dismiss()

@@ -5,7 +5,6 @@
 //  Created by Cato Mayberry on 12/6/26.
 //
 
-
 import SwiftUI
 
 struct FeedView: View {
@@ -33,8 +32,8 @@ struct FeedView: View {
             }
             .navigationTitle("Hype")
             .searchable(text: $searchQuery, prompt: "Search events")
-            .onChange(of: searchQuery) { _, newValue in
-                Task { await search(newValue) }
+            .onChange(of: searchQuery) { _, _ in
+                Task { await reload() }
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -66,9 +65,13 @@ struct FeedView: View {
             }
         } else if events.isEmpty {
             ContentUnavailableView(
-                "Nothing happening this week",
+                searchQuery.isEmpty ? "Nothing happening this week" : "No events match \"\(searchQuery)\"",
                 systemImage: "calendar.badge.exclamationmark",
-                description: Text("Pull to refresh, or create an event yourself.")
+                description: Text(
+                    searchQuery.isEmpty
+                    ? "Pull to refresh, or create an event yourself."
+                    : "Try a different search term."
+                )
             )
         } else {
             ScrollView {
@@ -86,33 +89,11 @@ struct FeedView: View {
     private func reload() async {
         isLoading = events.isEmpty
         errorMessage = nil
-
-        // Show a hint if the request takes more than 5 seconds
-        // (likely a Render cold start)
-        Task {
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            if isLoading && events.isEmpty && errorMessage == nil {
-                errorMessage = "Server may be waking up. First load can take 30 seconds on the free tier."
-            }
-        }
-
         do {
-            events = try await APIClient.shared.fetchEvents()
-            errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-        isLoading = false
-    }
-    private func search(_ query: String) async {
-        guard !query.isEmpty else {
-            await reload()
-            return
-        }
-        isLoading = true
-        errorMessage = nil
-        do {
-            events = try await APIClient.shared.fetchEvents(search: query)
+            try await APIClient.shared.ensureLoggedIn()
+            events = try await APIClient.shared.fetchEvents(
+                search: searchQuery.isEmpty ? nil : searchQuery
+            )
         } catch {
             errorMessage = error.localizedDescription
         }
