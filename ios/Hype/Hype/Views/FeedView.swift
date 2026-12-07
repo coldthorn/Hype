@@ -81,8 +81,19 @@ struct FeedView: View {
     private func reload() async {
         isLoading = events.isEmpty
         errorMessage = nil
+
+        // Show a hint if the request takes more than 5 seconds
+        // (likely a Render cold start)
+        Task {
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            if isLoading && events.isEmpty && errorMessage == nil {
+                errorMessage = "Server may be waking up. First load can take 30 seconds on the free tier."
+            }
+        }
+
         do {
             events = try await APIClient.shared.fetchEvents()
+            errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
         }
