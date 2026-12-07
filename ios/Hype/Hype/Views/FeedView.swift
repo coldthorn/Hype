@@ -15,6 +15,7 @@ struct FeedView: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var showCreateSheet = false
+    @State private var searchQuery = ""
 
     var body: some View {
         NavigationStack {
@@ -31,6 +32,10 @@ struct FeedView: View {
                 content
             }
             .navigationTitle("Hype")
+            .searchable(text: $searchQuery, prompt: "Search events")
+            .onChange(of: searchQuery) { _, newValue in
+                Task { await search(newValue) }
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showCreateSheet = true } label: {
@@ -94,6 +99,20 @@ struct FeedView: View {
         do {
             events = try await APIClient.shared.fetchEvents()
             errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isLoading = false
+    }
+    private func search(_ query: String) async {
+        guard !query.isEmpty else {
+            await reload()
+            return
+        }
+        isLoading = true
+        errorMessage = nil
+        do {
+            events = try await APIClient.shared.fetchEvents(search: query)
         } catch {
             errorMessage = error.localizedDescription
         }
