@@ -41,10 +41,10 @@ struct ProfileView: View {
                 }
 
                 Section {
-                    Button(role: .destructive) {
-                        // Sign out logic later
-                    } label: {
-                        Text("Sign Out").frame(maxWidth: .infinity)
+                    HStack {
+                        Text("Version").foregroundColor(.secondary)
+                        Spacer()
+                        Text("0.1 (Demo)").foregroundColor(.secondary)
                     }
                 }
             }
