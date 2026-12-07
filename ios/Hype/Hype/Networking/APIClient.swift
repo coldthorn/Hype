@@ -12,6 +12,7 @@ final class APIClient {
     static let shared = APIClient()
 
     private let baseURL = "https://Hype-api-hy2r.onrender.com"
+    private let demoToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzIiwiZXhwIjoxNzk3MjE3MjcwfQ.9phZsuejDg1OTShWn7H0cXIcdgRwvQ672UIYIWWwUzg"
 
     private let decoder: JSONDecoder = {
         let d = JSONDecoder()
@@ -84,6 +85,7 @@ final class APIClient {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(demoToken)", forHTTPHeaderField: "Authorization")
         request.httpBody = try encoder.encode(payload)
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -104,6 +106,7 @@ final class APIClient {
         guard let url = URL(string: "\(baseURL)/events/\(eventId)/rsvp") else { throw APIError.badURL }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
+        request.setValue("Bearer \(demoToken)", forHTTPHeaderField: "Authorization")
 
         let (data, response) = try await URLSession.shared.data(for: request)
         try validate(response)
