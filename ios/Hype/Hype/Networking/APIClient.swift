@@ -3,7 +3,6 @@ import Foundation
 final class APIClient {
     static let shared = APIClient()
 
-    // ⚠️ Replace with your actual Render URL. NO trailing slash, NO /docs.
     private let baseURL = "https://hype-api-hy2r.onrender.com"
 
     // MARK: - Token storage
