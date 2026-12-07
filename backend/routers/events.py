@@ -3,7 +3,6 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 from typing import Optional
 from auth import get_current_user, get_db
-from datetime import datetime
 import models, schemas
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -43,7 +42,7 @@ def list_events(
 def create_event(
     payload: schemas.EventCreate,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),   # require auth
+    current_user: models.User = Depends(get_current_user),
 ):
     new_event = models.Event(
         title=payload.title,
@@ -56,8 +55,17 @@ def create_event(
     db.add(new_event)
     db.commit()
     db.refresh(new_event)
-    return schemas.EventResponse(...)
 
+    return schemas.EventResponse(
+        id=new_event.id,
+        title=new_event.title,
+        description=new_event.description,
+        location=new_event.location,
+        start_time=new_event.start_time,
+        category=new_event.category,
+        image_url=new_event.image_url,
+        rsvp_count=0,
+    )
 
 
 @router.post("/{event_id}/rsvp", response_model=schemas.RSVPResponse)
@@ -66,15 +74,17 @@ def rsvp_event(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    if event.start_time < datetime.now(event.start_time.tzinfo):
-        raise HTTPException(status_code=400, detail="Cannot RSVP to past events")
     event = db.query(models.Event).filter(models.Event.id == event_id).first()
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
 
+    # Past-event check disabled for demo. Re-enable in V2:
+    # if event.start_time < datetime.now(event.start_time.tzinfo):
+    #     raise HTTPException(status_code=400, detail="Cannot RSVP to past events")
+
     existing = db.query(models.RSVP).filter(
         models.RSVP.event_id == event_id,
-        models.RSVP.user_id == current_user.id,   # REAL user id
+        models.RSVP.user_id == current_user.id,
     ).first()
 
     if existing:
@@ -95,7 +105,9 @@ def get_event(event_id: int, db: Session = Depends(get_db)):
     result = db.query(
         models.Event,
         func.count(models.RSVP.id).label("rsvp_count"),
-    ).outerjoin(models.RSVP).filter(
+    ).outerjoin(
+        models.RSVP, models.RSVP.event_id == models.Event.id
+    ).filter(
         models.Event.id == event_id
     ).group_by(models.Event.id).first()
 
