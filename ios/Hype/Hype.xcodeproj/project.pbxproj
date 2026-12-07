@@ -8,6 +8,7 @@
 
 /* Begin PBXFileReference section */
 		8997212630C61A6F00F47BE6 /* Hype.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hype.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8997218B30C63BF200F47BE6 /* Hype.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = Hype.xcodeproj; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -41,6 +42,13 @@
 			isa = PBXGroup;
 			children = (
 				8997212630C61A6F00F47BE6 /* Hype.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		8997218C30C63BF200F47BE6 /* Products */ = {
+			isa = PBXGroup;
+			children = (
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -97,6 +105,12 @@
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 8997212730C61A6F00F47BE6 /* Products */;
 			projectDirPath = "";
+			projectReferences = (
+				{
+					ProductGroup = 8997218C30C63BF200F47BE6 /* Products */;
+					ProjectRef = 8997218B30C63BF200F47BE6 /* Hype.xcodeproj */;
+				},
+			);
 			projectRoot = "";
 			targets = (
 				8997212530C61A6F00F47BE6 /* Hype */,
